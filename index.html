@@ -666,17 +666,14 @@ const CONFIG = {
   typewriterMessage: "I wanted to build you a little world — a quiet corner of the internet made just for you, with a little extra magic woven into every second.",
   magicLabel: "MADE WITH A LITTLE EXTRA MAGIC",
 
-  /* --- NEW: How long the fireworks celebration lasts (in milliseconds) --- */
-  celebrationDuration: 16000,  /* 16 seconds of fireworks 🎆 */
-
-  /* --- NEW: Cartoon character wish (spoken by the browser voice) --- */
+  celebrationDuration: 16000,
   cartoonWishMessage: "Happy New Year 2027! May this year bring you endless joy, beautiful moments, and every dream you've been hoping for.",
-  cartoonVoiceEnabled: true,   /* set to false to turn off the voice */
+  cartoonVoiceEnabled: true,
 
   musicTracks: [
     { title: "Song One",   artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/1.mp3" },
     { title: "Song Two",   artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/2.mp3" },
-    { title: "Song Three", artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/3.mp3"},
+    { title: "Song Three", artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/3.mp3" },
     { title: "Song Four",  artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/Aashiqui%202%20x%20Ek%20Villain%20Mashup%20%20SICKVED%20%20Mithoon%20%20Shraddha%20Kapoor%20%20Aditya%20Roy%20Kapoor%20-%20SICKVED.mp3" },
     { title: "Song Five",  artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/hai%20tamanna%20humein%20tumhe%20dulhan%20banaye%20status%20_%20kahani%20suno%202.0%20status%20vicky_edits%20%5Bs6SpHZYDOhw%5D.mp3" },
     { title: "Song Six",   artist: "Artist Name", url: "https://github.com/Rupeshpandey09/11/raw/refs/heads/main/our.mp3" }
@@ -857,7 +854,7 @@ function renderFinalNumber(sec){
 }
 
 /* ============================================================
-   CELEBRATION (NOW 16 SECONDS OF FIREWORKS)
+   CELEBRATION
    ============================================================ */
 function showCelebration(){
   if(phase === 'celebration' || phase === 'after') return;
@@ -872,11 +869,8 @@ function showCelebration(){
     try{ localStorage.setItem(CELEBRATED_KEY, '1'); }catch(e){}
   }
 
-  /* Start fireworks after short dramatic black pause */
   setTimeout(()=>{ startFireworks(); playFireworksBurst(); }, 500);
-  /* Show greeting text */
   setTimeout(()=>{ $('#celebrationText').classList.add('show'); }, 1500);
-  /* End celebration after CONFIG.celebrationDuration (16 seconds) */
   setTimeout(()=>{ enterPhaseAfter(); }, CONFIG.celebrationDuration);
 }
 
@@ -895,7 +889,6 @@ function enterPhaseAfter(){
   document.body.classList.remove('locked');
   window.scrollTo(0,0);
 
-  /* NEW: Character voice wish plays after home fades in */
   setTimeout(()=>{ playCharacterWish(); }, 1200);
 
   isPreviewMode = false;
@@ -1023,7 +1016,7 @@ function explode(x, y, color){
 window.addEventListener('resize', ()=>{ if(FW.running) resizeFireworks(); });
 
 /* ============================================================
-   SPEECH SYNTHESIS (CARTOON CHARACTER VOICE - NEW)
+   SPEECH SYNTHESIS
    ============================================================ */
 function getPreferredVoice(){
   if(!('speechSynthesis' in window)) return null;
@@ -1031,7 +1024,6 @@ function getPreferredVoice(){
     const voices = window.speechSynthesis.getVoices();
     if(!voices || !voices.length) return null;
     const enVoices = voices.filter(v => /^en/i.test(v.lang));
-    /* Prefer a female-sounding voice for the cartoon character */
     const female = enVoices.find(v => /female|woman|samantha|zira|karen|victoria|google uk english female|google us english/i.test(v.name));
     return female || enVoices[0] || voices[0];
   } catch(e){ return null; }
@@ -1070,7 +1062,6 @@ function playCharacterWish(){
   speechText.textContent = message;
   bubble.classList.add('show');
 
-  /* Small delay so the bubble animates in first, then start speaking */
   setTimeout(() => {
     speakText(message,
       () => charEl.classList.add('speaking'),
@@ -1090,7 +1081,6 @@ function setupCharacterWish(){
     playCharacterWish();
   });
 
-  /* Preload voices (Chrome loads them async) */
   try {
     window.speechSynthesis.getVoices();
     if('onvoiceschanged' in window.speechSynthesis){
@@ -1210,9 +1200,31 @@ function initSoundControls(){
 }
 
 /* ============================================================
-   MUSIC PLAYER
+   MUSIC PLAYER  (FIXED VERSION)
    ============================================================ */
-const Music = {currentIndex:-1, audio:null, ytPlayer:null, ytReady:false, ytLoading:false, ytCallbacks:[], progressTimer:null, cards:[]};
+const Music = {
+  currentIndex: -1,
+  audio: null,
+  ytPlayer: null,
+  ytReady: false,
+  ytLoading: false,
+  ytCallbacks: [],
+  progressTimer: null,
+  cards: [],
+  playToken: 0
+};
+
+/* Turn GitHub blob/raw links into direct raw.githubusercontent.com links.
+   This removes the 302 redirect and makes playback far more reliable. */
+function normalizeAudioUrl(url){
+  if(!url || typeof url !== 'string') return url;
+  const m = url.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(?:raw|blob)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/);
+  if(m){
+    const user = m[1], repo = m[2], branch = m[3], path = m[4];
+    return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`;
+  }
+  return url;
+}
 
 function buildMusicGrid(){
   const grid = $('#musicGrid');
@@ -1259,13 +1271,14 @@ function buildMusicGrid(){
 function toggleTrack(idx){
   if(Music.currentIndex === idx){
     const card = Music.cards[idx];
-    if(card.classList.contains('playing')) pauseTrack(idx);
+    if(card && card.classList.contains('playing')) pauseTrack(idx);
     else resumeTrack(idx);
   } else {
     stopAllMusic();
     playTrack(idx);
   }
 }
+
 function playTrack(idx){
   const track = CONFIG.musicTracks[idx];
   if(!track || isPlaceholderUrl(track.url)) return;
@@ -1277,14 +1290,22 @@ function playTrack(idx){
     playDirectAudio(track.url, idx);
   }
 }
+
 function resumeTrack(idx){
   const track = CONFIG.musicTracks[idx]; if(!track) return;
+  const card = Music.cards[idx];
   if(isYouTube(track.url)){
-    if(Music.ytPlayer && Music.ytPlayer.playVideo){ try{ Music.ytPlayer.playVideo(); }catch(e){} Music.cards[idx].classList.add('playing'); }
+    if(Music.ytPlayer && Music.ytPlayer.playVideo){
+      try{ Music.ytPlayer.playVideo(); }catch(e){}
+      if(card) card.classList.add('playing');
+    }
   } else if(Music.audio){
-    Music.audio.play().then(()=>{ Music.cards[idx].classList.add('playing'); }).catch(()=>{});
+    const p = Music.audio.play();
+    if(p && p.then){ p.then(()=>{ if(card) card.classList.add('playing'); }).catch(()=>{}); }
+    else if(card) card.classList.add('playing');
   }
 }
+
 function pauseTrack(idx){
   const track = CONFIG.musicTracks[idx]; if(!track) return;
   if(isYouTube(track.url)){
@@ -1293,27 +1314,93 @@ function pauseTrack(idx){
   const card = Music.cards[idx];
   if(card) card.classList.remove('playing');
 }
+
 function stopAllMusic(){
-  if(Music.audio){ try{ Music.audio.pause(); Music.audio.currentTime=0; }catch(e){} Music.audio.src=''; Music.audio=null; }
+  Music.playToken++;                       /* invalidates any pending load attempt */
+  if(Music.audio){
+    try{ Music.audio.pause(); }catch(e){}
+    Music.audio = null;
+  }
   if(Music.ytPlayer && Music.ytPlayer.stopVideo){ try{ Music.ytPlayer.stopVideo(); }catch(e){} }
-  Music.cards.forEach(c=>c.classList.remove('playing'));
   Music.cards.forEach(c=>{
+    c.classList.remove('playing');
     const bar = c.querySelector('.music-progress-bar'); if(bar) bar.style.width='0%';
     const cur = c.querySelector('.t-current'); if(cur) cur.textContent='0:00';
   });
 }
+
+/* --- The actual direct-audio player (rewritten) --- */
 function playDirectAudio(url, idx){
-  const audio = new Audio();
-  audio.preload = 'auto'; audio.src = url; audio.crossOrigin = 'anonymous';
-  Music.audio = audio;
-  audio.addEventListener('loadedmetadata', ()=>{ const durEl = Music.cards[idx].querySelector('.t-duration'); if(durEl) durEl.textContent = formatTime(audio.duration); });
-  audio.addEventListener('ended', ()=>{ Music.cards[idx].classList.remove('playing'); setProgress(idx, 0); setTime(idx, '0:00'); });
-  audio.addEventListener('error', ()=>{ Music.cards[idx].classList.remove('playing'); console.warn('Audio failed:', url); });
-  audio.play().then(()=>{
-    Music.cards[idx].classList.add('playing');
-    if(isFinite(audio.duration)){ const durEl = Music.cards[idx].querySelector('.t-duration'); if(durEl) durEl.textContent = formatTime(audio.duration); }
-  }).catch(err=>{ console.warn('Autoplay blocked:', err); Music.cards[idx].classList.remove('playing'); });
+  const card = Music.cards[idx];
+  if(!card) return;
+
+  /* Try the cleaned URL first, then the original if that fails. */
+  const candidates = [];
+  const clean = normalizeAudioUrl(url);
+  if(clean) candidates.push(clean);
+  if(url && url !== clean) candidates.push(url);
+
+  const token = ++Music.playToken;
+  let attempt = 0;
+
+  function tryLoad(){
+    if(token !== Music.playToken) return;          /* user switched track */
+    if(attempt >= candidates.length){
+      console.warn('All audio sources failed for:', url);
+      card.classList.remove('playing');
+      return;
+    }
+    const src = candidates[attempt++];
+
+    if(Music.audio){
+      try{ Music.audio.pause(); }catch(e){}
+      Music.audio = null;
+    }
+
+    const audio = new Audio();
+    audio.preload = 'auto';
+    /* NOTE: do NOT set crossOrigin — it breaks GitHub raw playback. */
+    audio.src = src;
+    Music.audio = audio;
+
+    audio.addEventListener('loadedmetadata', ()=>{
+      if(token !== Music.playToken) return;
+      const durEl = card.querySelector('.t-duration');
+      if(durEl && isFinite(audio.duration)) durEl.textContent = formatTime(audio.duration);
+    });
+
+    audio.addEventListener('ended', ()=>{
+      if(token !== Music.playToken) return;
+      card.classList.remove('playing');
+      setProgress(idx, 0);
+      setTime(idx, '0:00');
+    });
+
+    audio.addEventListener('error', ()=>{
+      if(token !== Music.playToken) return;
+      card.classList.remove('playing');
+      console.warn('Audio source failed (code ' + (audio.error && audio.error.code) + '), trying next:', src);
+      tryLoad();                                    /* fall through to next candidate */
+    }, { once: true });
+
+    const playPromise = audio.play();
+    if(playPromise && typeof playPromise.then === 'function'){
+      playPromise.then(()=>{
+        if(token !== Music.playToken) return;
+        card.classList.add('playing');
+      }).catch(err=>{
+        if(token !== Music.playToken) return;
+        console.warn('Playback blocked/failed:', err);
+        card.classList.remove('playing');
+      });
+    } else {
+      card.classList.add('playing');
+    }
+  }
+
+  tryLoad();
 }
+
 function ensureYTApi(cb){
   if(window.YT && window.YT.Player){ cb(); return; }
   Music.ytCallbacks.push(cb);
@@ -1394,7 +1481,7 @@ function initPhaseAfter(){
   setupWishes();
   setupFinalSurprise();
   setupContinueFlow();
-  setupCharacterWish(); /* NEW */
+  setupCharacterWish();
   const vh = $('#videoHeading');
   if(vh) vh.textContent = CONFIG.videoHeading;
 }
@@ -1777,7 +1864,6 @@ function boot(){
       $('#phase-after').classList.add('active');
       $('#sound-controls').classList.add('show');
       if(!initialisedPhaseAfter){ initialisedPhaseAfter = true; initPhaseAfter(); }
-      /* Trigger character wish if landing here directly */
       setTimeout(()=>{ playCharacterWish(); }, 1200);
     } else {
       phase = 'pre';
@@ -1922,86 +2008,45 @@ function boot(){
         <div style="display:flex;flex-direction:column;gap:10px">
           <button data-preview="countdown" style="padding:14px 20px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:linear-gradient(135deg,#f5d76e,#d4af37);color:#0a0a1a;border:none;width:100%">Countdown → Fireworks → Sections</button>
           <button data-preview="celebration" style="padding:14px 20px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:rgba(212,175,55,0.15);color:#f5d76e;border:1px solid rgba(212,175,55,0.4);width:100%">Fireworks Celebration Only</button>
-          <button data-preview="sections" style="padding:14px 20px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:rgba(212,175,55,0.15);color:#f5d76e;border:1px solid rgba(212,175,55,0.4);width:100%">Skip to Sections</button>
-          <button data-preview="reset" style="padding:12px 20px;border-radius:100px;font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.15);width:100%">Reset & Reload</button>
-          <button data-preview="close" style="padding:12px 20px;border-radius:100px;font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.15);width:100%">Close</button>
+          <button data-preview="sections" style="padding:14px 20px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:rgba(212,175,55,0.15);color:#f5d76e;border:1px solid rgba(212,175,55,0.4);width:100%">Sections Only</button>
+          <button data-preview="close" style="padding:12px 20px;border-radius:100px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;font-family:Inter,sans-serif;background:transparent;color:rgba(255,255,255,0.4);border:1px solid rgba(255,255,255,0.15);width:100%;margin-top:6px">Cancel</button>
         </div>
       </div>
     `;
     document.body.appendChild(menuEl);
     menuEl.addEventListener('click', (e)=>{
-      if(e.target === menuEl){ closePreviewMenu(); return; }
       const btn = e.target.closest('[data-preview]');
-      if(!btn) return;
+      if(!btn){ if(e.target === menuEl) closeMenu(); return; }
       const action = btn.dataset.preview;
-      closePreviewMenu();
-      if(action === 'close') return;
-      if(action === 'reset'){
-        try{ localStorage.removeItem(CELEBRATED_KEY); }catch(e){}
-        location.reload();
-        return;
-      }
-      if(action === 'sections') triggerSectionsPreview();
+      closeMenu();
+      if(action === 'countdown') triggerCountdownPreview();
       else if(action === 'celebration') triggerCelebrationPreview();
-      else if(action === 'countdown') triggerCountdownPreview();
+      else if(action === 'sections') triggerSectionsPreview();
     });
   }
 
-  function closePreviewMenu(){
+  function closeMenu(){
     if(menuEl){ menuEl.remove(); menuEl = null; }
-  }
-
-  function triggerPreview(){
     resetTaps();
-    showPreviewMenu();
   }
 
   document.addEventListener('pointerdown', (e)=>{
-    if(e.target.closest && (e.target.closest('.letter-modal') || e.target.closest('input, textarea, select'))) return;
     if(menuEl) return;
+    const target = e.target;
+    if(target.closest && (target.closest('button') || target.closest('a') || target.closest('.music-card'))) return;
     const now = Date.now();
-    if(tapCount > 0 && (now - firstTapTime) > WINDOW_MS){ tapCount = 0; firstTapTime = 0; }
-    if(tapCount === 0) firstTapTime = now;
+    if(now - firstTapTime > WINDOW_MS){ tapCount = 0; firstTapTime = now; }
     tapCount++;
-    if(tapCount >= REQUIRED_TAPS) triggerPreview();
-    else if(tapCount > 1) showIndicator(`${tapCount}/${REQUIRED_TAPS}`);
-  }, {passive:true});
-
-  window.addEventListener('scroll', ()=>{
-    if(tapCount > 0 && tapCount < REQUIRED_TAPS) resetTaps();
-  }, {passive:true});
-
-  window.__previewMenu = showPreviewMenu;
-  window.__previewCountdown = triggerCountdownPreview;
-  window.__previewCelebration = triggerCelebrationPreview;
-  window.__previewSections = triggerSectionsPreview;
-  window.__previewExperience = triggerPreview;
-  window.__resetExperience = ()=>{
-    try{ localStorage.removeItem(CELEBRATED_KEY); }catch(e){}
-    location.reload();
-  };
+    if(tapCount >= REQUIRED_TAPS){
+      resetTaps();
+      showPreviewMenu();
+    } else if(tapCount >= 2){
+      showIndicator(`${REQUIRED_TAPS - tapCount} more...`);
+    }
+  });
 })();
 
-/* START */
-function startWhenReady(){
-  if(document.readyState === 'complete'){ setTimeout(boot, 200); }
-  else {
-    window.addEventListener('load', ()=>setTimeout(boot, 200));
-    setTimeout(()=>{ if(!countdownInterval) boot(); }, 2500);
-  }
-}
-startWhenReady();
-
-window.addEventListener('error', (e)=>console.warn('Caught error:', e.message));
-
-document.addEventListener('keydown', (e)=>{
-  if(e.key === 'Escape'){
-    const modal = $('#letterModal');
-    if(modal && modal.classList.contains('show')){ const cb = $('#letterClose'); if(cb) cb.click(); }
-    const uMsg = $('#universeMsg');
-    if(uMsg && uMsg.classList.contains('show')){ const cb = $('#universeMsgClose'); if(cb) cb.click(); }
-  }
-});
+document.addEventListener('DOMContentLoaded', ()=>{ setTimeout(boot, 100); });
 </script>
 </body>
 </html>
